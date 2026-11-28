@@ -1,6 +1,8 @@
+import gzip
 import os
 import random
 import pyfastx
+import tempfile
 import unittest
 
 join = os.path.join
@@ -198,6 +200,41 @@ class FastqTest(unittest.TestCase):
 
 		for name, _, _ in fq:
 			self.assertTrue(name, self.fastq[name.split()[0]].description)
+
+	def test_name_separators(self):
+		headers = [
+			'space qs:f:12',
+			'tab\tqs:f:12',
+			'tab_space\tqs:f:12 comment',
+			'space_tab qs:f:12\tcomment',
+			'bare',
+		]
+		names = ['space', 'tab', 'tab_space', 'space_tab', 'bare']
+		expected = [(name, 'ACGT', 'IIII') for name in names]
+		content = ''.join('@{}\nACGT\n+\nIIII\n'.format(header) for header in headers)
+
+		for suffix, opener in [('.fq', open), ('.fq.gz', gzip.open)]:
+			with self.subTest(suffix=suffix), tempfile.TemporaryDirectory() as tmpdir:
+				fqfile = join(tmpdir, 'names' + suffix)
+				with opener(fqfile, 'wt') as fw:
+					fw.write(content)
+
+				self.assertEqual(list(pyfastx.Fastq(fqfile, build_index=False)), expected)
+				self.assertEqual(list(pyfastx.Fastx(fqfile)), expected)
+
+				# Check both a newly created index and the same index reloaded.
+				for _ in range(2):
+					fq = pyfastx.Fastq(fqfile)
+					self.assertEqual(list(fq.keys()), names)
+					self.assertEqual([read.name for read in fq], names)
+					for name, header in zip(names, headers):
+						read = fq[name]
+						self.assertEqual(read.name, name)
+						self.assertEqual(read.seq, 'ACGT')
+						self.assertEqual(read.qual, 'IIII')
+						self.assertEqual(read.description, '@' + header)
+						del read
+					del fq
 
 	def test_exception(self):
 		with self.assertRaises(FileExistsError):

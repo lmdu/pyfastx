@@ -484,6 +484,15 @@ Read plain or gzipped file and build index, support for random access to reads f
 	>>> fq
 	<Fastq> tests/data/test.fq.gz contains 100 reads
 
+Read names end at the first space or tab in the header. The full header remains
+available through ``Read.description``.
+
+Existing indexes keep their stored read names. If an index was created by a
+version that included tab-separated metadata in FASTQ read names, remove its
+``.fxi`` file after releasing all objects using it, then reopen the FASTQ file
+to rebuild the index. If ``index_file`` was supplied, remove that file instead.
+Calling ``build_index()`` reuses an existing index; it does not rebuild it.
+
 FASTQ records iteration
 -----------------------
 
