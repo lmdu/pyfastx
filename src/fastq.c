@@ -109,7 +109,7 @@ void pyfastx_fastq_create_index(pyfastx_Fastq *self) {
 				}
 
 				name.s[name.l] = '\0';
-				space = strchr(name.s, ' ');
+				space = strpbrk(name.s, " \t");
 
 				if (space != NULL) {
 					name.l = space - name.s;
