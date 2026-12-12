@@ -1,5 +1,6 @@
 import os
 import random
+import tempfile
 import pyfastx
 import unittest
 
@@ -67,6 +68,24 @@ class FastqTest(unittest.TestCase):
 		fq.build_index()
 
 		self.fastq = pyfastx.Fastq(gzip_fastq)
+
+	def test_indexed_read_names_with_tabs(self):
+		with tempfile.TemporaryDirectory() as temp_dir:
+			path = join(temp_dir, 'headers.fq')
+			with open(path, 'wb') as fastq:
+				fastq.write(
+					b'@tab\tfield:one description\r\nAC\r\n+\r\nII\r\n'
+					b'@space description\tfield:two\r\nGT\r\n+\r\nII\r\n'
+					b'@bare\r\nAA\r\n+\r\nII\r\n'
+				)
+			names = [name for name, _, _ in pyfastx.Fastq(path, build_index=False)]
+			self.assertEqual(names, ['tab', 'space', 'bare'])
+
+			fastq = pyfastx.Fastq(path)
+			self.assertEqual(list(fastq.keys()), names)
+			self.assertEqual(fastq['tab'].seq, 'AC')
+			self.assertEqual(fastq['tab'].description, '@tab\tfield:one description')
+			del fastq
 
 	def test_fastq(self):
 		# test gzip format
