@@ -282,6 +282,9 @@ New in ``pyfastx`` 0.4.0
 
 	Read and parse fastq file
 
+	New indexes use the part of the header before the first space or tab as the
+	read name. An existing index keeps its stored names.
+
 	:param str file_name: input FASTQ file path
 
 	:param str index_file: the index file of FASTQ file, default using the index file with extension of .fxi in the same directory of FASTQ file. New in 2.0.0

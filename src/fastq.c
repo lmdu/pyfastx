@@ -11,7 +11,6 @@ void pyfastx_fastq_create_index(pyfastx_Fastq *self) {
 	int j;
 	int dlen = 0;
 
-	char* space;
 	const char *sql;
 
 	sqlite3_stmt *stmt;
@@ -109,12 +108,8 @@ void pyfastx_fastq_create_index(pyfastx_Fastq *self) {
 				}
 
 				name.s[name.l] = '\0';
-				space = strchr(name.s, ' ');
-
-				if (space != NULL) {
-					name.l = space - name.s;
-					name.s[name.l] = '\0';
-				}
+				name.l = strcspn(name.s, " \t");
+				name.s[name.l] = '\0';
 
 				break;
 
