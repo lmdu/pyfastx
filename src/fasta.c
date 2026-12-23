@@ -515,7 +515,7 @@ PyObject *pyfastx_fasta_fetch(pyfastx_Fasta *self, PyObject *args, PyObject *kwa
 }
 
 PyObject *pyfastx_fasta_keys(pyfastx_Fasta *self) {
-	return pyfastx_fasta_keys_create(self->index->index_db, self->seq_counts);
+	return pyfastx_fasta_keys_create((PyObject *)self, self->index->index_db, self->seq_counts);
 }
 
 PyObject *pyfastx_fasta_subscript(pyfastx_Fasta *self, PyObject *item){
