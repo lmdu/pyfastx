@@ -556,6 +556,7 @@ PyObject *pyfastx_index_get_seq_by_name(pyfastx_Index *self, PyObject *sname){
 			obj->desc_len = sqlite3_column_int(self->seq_stmt, 8);
 			sqlite3_reset(self->seq_stmt);
 		);
+		obj->end = obj->seq_len;
 
 		return (PyObject *)obj;
 	} else {
@@ -592,6 +593,7 @@ PyObject *pyfastx_index_get_seq_by_id(pyfastx_Index *self, Py_ssize_t chrom){
 			obj->desc_len = sqlite3_column_int(self->uid_stmt, 8);
 			sqlite3_reset(self->uid_stmt);
 		);
+		obj->end = obj->seq_len;
 
 		return (PyObject *)obj;
 	} else {
@@ -704,4 +706,21 @@ void pyfastx_index_fill_cache(pyfastx_Index* self, Py_ssize_t offset, Py_ssize_t
 	} else {
 		self->cache_seq.l = remove_space(self->cache_seq.s, size);
 	}
+}
+
+//load complete sequence into cache and record which sequence it is
+void pyfastx_index_cache_full(pyfastx_Index* self, Py_ssize_t chrom, const char *name, Py_ssize_t offset, Py_ssize_t size) {
+	if (strlen(name) >= self->cache_name.m) {
+		self->cache_name.m = strlen(name) + 1;
+		self->cache_name.s = (char *)realloc(self->cache_name.s, self->cache_name.m);
+	}
+
+	strcpy(self->cache_name.s, name);
+
+	pyfastx_index_fill_cache(self, offset, size);
+
+	self->cache_chrom = chrom;
+	self->cache_start = 1;
+	self->cache_end = self->cache_seq.l;
+	self->cache_full = 1;
 }

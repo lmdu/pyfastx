@@ -101,5 +101,6 @@ pyfastx_Index *pyfastx_init_index(PyObject* obj, PyObject* file_obj, PyObject* i
 //char *pyfastx_index_get_full_seq(pyfastx_Index *self, uint32_t chrom);
 void pyfastx_index_random_read(pyfastx_Index* self, char* buff, Py_ssize_t offset, Py_ssize_t bytes);
 void pyfastx_index_fill_cache(pyfastx_Index* self, Py_ssize_t offset, Py_ssize_t size);
+void pyfastx_index_cache_full(pyfastx_Index* self, Py_ssize_t chrom, const char *name, Py_ssize_t offset, Py_ssize_t size);
 
 #endif

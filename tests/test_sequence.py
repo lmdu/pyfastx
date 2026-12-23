@@ -121,6 +121,52 @@ class SequenceTest(unittest.TestCase):
 
 		del flatseq
 
+	def test_slice_of_slice(self):
+		#this sequence has 70 bases per line
+		expect = str(self.faidx[0])
+
+		for fa in (self.fastx, self.fasta):
+			for start, stop in ((0, 333), (10, 300), (65, 200), (69, 211), (70, 300), (100, 320)):
+				for s, e in ((0, 5), (3, 60), (55, 90), (60, 61), (64, 75), (1, 101)):
+					#read another sequence, so the cache can't answer
+					fa[1][0:1].seq
+
+					result = fa[0][start:stop][s:e]
+					self.assertEqual(expect[start:stop][s:e], result.seq)
+
+	def test_lookup_order(self):
+		#a lookup must not depend on the lookups made before
+		first, second = self.faidx[0], self.faidx[1]
+		first_seq, second_seq = str(first), str(second)
+
+		for fa in (self.fastx, self.fasta):
+			#whole sequence after fetch
+			fa.fetch(first.name, (3, 8))
+			self.assertEqual(first_seq, fa[0].seq)
+
+			fa.fetch(second.name, (3, 8))
+			self.assertEqual(second_seq, fa[second.name].seq)
+
+			#same slice before and after fetch
+			fa[0][90:100].seq
+			fa.fetch(first.name, (3, 8))
+			self.assertEqual(first_seq[90:100], fa[0][90:100].seq)
+
+			#fetch before and after flank of another sequence
+			fa.fetch(first.name, (3, 8))
+			fa.flank(second.name, 50, 60, use_cache=True)
+			self.assertEqual(first_seq[2:8], fa.fetch(first.name, (3, 8)))
+
+			#fetch in a loop over all sequences
+			for seq in fa:
+				self.assertEqual(str(self.faidx[seq.name]), seq.seq)
+				self.assertEqual(first_seq[2:8], fa.fetch(first.name, (3, 8)))
+
+	def test_seq_position(self):
+		for seq in (self.fasta[0], self.fasta[self.faidx[0].name]):
+			self.assertEqual(1, seq.start)
+			self.assertEqual(len(self.faidx[0]), seq.end)
+
 	def test_seq_content(self):
 		idx = self.get_random_index()
 		result = self.fastx[idx]

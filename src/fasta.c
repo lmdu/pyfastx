@@ -282,14 +282,6 @@ void pyfastx_fasta_seq_info(pyfastx_Fasta *self, char *name, Py_ssize_t *chrom, 
 	PYFASTX_SQLITE_CALL(sqlite3_finalize(stmt));
 }
 
-void pyfastx_fasta_cache_full(pyfastx_Fasta *self, Py_ssize_t chrom, Py_ssize_t offset, Py_ssize_t bytes) {
-	pyfastx_index_fill_cache(self->index, offset, bytes);
-	self->index->cache_chrom = chrom;
-	self->index->cache_start = 1;
-	self->index->cache_end = self->index->cache_seq.l;
-	self->index->cache_full = 1;
-}
-
 char *pyfastx_fasta_slice_seq(pyfastx_Fasta *self, Py_ssize_t offset, Py_ssize_t bytelen, Py_ssize_t line_len, int end_len, Py_ssize_t slice_start, Py_ssize_t slice_stop) {
 	char *ret;
 
@@ -354,7 +346,7 @@ PyObject *pyfastx_fasta_flank(pyfastx_Fasta *self, PyObject *args, PyObject *kwa
 	pyfastx_fasta_seq_info(self, name, &chrom, &offset, &bytes, &seq_len, &line_len, &end_len, &normal);
 
 	if (use_cache || !normal) {
-		pyfastx_fasta_cache_full(self, chrom, offset, bytes);
+		pyfastx_index_cache_full(self->index, chrom, name, offset, bytes);
 		ret = pyfastx_fasta_slice_from_cache(self, start, end, flank_len);
 	} else {
 		slice_start = start - flank_len - 1;
@@ -446,16 +438,7 @@ PyObject *pyfastx_fasta_fetch(pyfastx_Fasta *self, PyObject *args, PyObject *kwa
 			return NULL;
 		}
 
-		if (strlen(name) >= self->index->cache_name.m) {
-			self->index->cache_name.m = strlen(name) + 1;
-			self->index->cache_name.s = (char *)realloc(self->index->cache_name.s, self->index->cache_name.m);
-		}
-
-		self->index->cache_full = 1;
-		self->index->cache_chrom = chrom;
-		strcpy(self->index->cache_name.s, name);
-		
-		pyfastx_index_fill_cache(self->index, offset, bytes);
+		pyfastx_index_cache_full(self->index, chrom, name, offset, bytes);
 
 		seq = self->index->cache_seq.s;
 	}

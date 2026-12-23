@@ -67,10 +67,15 @@ void pyfastx_sequence_continue_read(pyfastx_Sequence* self) {
 		self->index->cache_seq.l = remove_space(self->index->cache_seq.s, self->byte_len);
 	}
 
+	//the cache no longer holds the sequence with this name
+	if (self->index->cache_name.s) {
+		self->index->cache_name.s[0] = '\0';
+	}
+
 	self->index->cache_chrom = self->id;
-	self->index->cache_start = 1;
-	self->index->cache_end = self->seq_len;
-	self->index->cache_full = 1;
+	self->index->cache_start = self->start;
+	self->index->cache_end = self->end;
+	self->index->cache_full = self->complete;
 }
 
 char *pyfastx_sequence_get_fullseq(pyfastx_Sequence* self) {
@@ -78,20 +83,7 @@ char *pyfastx_sequence_get_fullseq(pyfastx_Sequence* self) {
 		return self->index->cache_seq.s;
 	}
 
-	if (strlen(self->name) >= self->index->cache_name.m) {
-		self->index->cache_name.m = strlen(self->name) + 1;
-		self->index->cache_name.s = (char *)realloc(self->index->cache_name.s, self->index->cache_name.m);
-	}
-
-	strcpy(self->index->cache_name.s, self->name);
-
-	pyfastx_index_fill_cache(self->index, self->offset, self->byte_len);
-
-	self->index->cache_chrom = self->id;
-	self->index->cache_start = 1;
-	//self->index->cache_end = self->seq_len;
-	self->index->cache_end = self->index->cache_seq.l;
-	self->index->cache_full = 1;
+	pyfastx_index_cache_full(self->index, self->id, self->name, self->offset, self->byte_len);
 
 	return self->index->cache_seq.s;
 }
@@ -412,9 +404,11 @@ PyObject *pyfastx_sequence_str(pyfastx_Sequence* self){
 PyObject *pyfastx_sequence_subscript(pyfastx_Sequence* self, PyObject* item){
 	char *sub_seq;
 
-	int before_sline;
-	int before_eline;
-	int cross_line;
+	Py_ssize_t line_bases;
+	Py_ssize_t before_line;
+	Py_ssize_t before_sline;
+	Py_ssize_t before_eline;
+	Py_ssize_t cross_line;
 
 	Py_ssize_t i;
 	Py_ssize_t slice_start;
@@ -496,11 +490,17 @@ PyObject *pyfastx_sequence_subscript(pyfastx_Sequence* self, PyObject* item){
 		}
 
 		if (self->normal) {
-			//number of the lines before slice start
-			before_sline = slice_start/(self->line_len - self->end_len);
+			//bases in each line
+			line_bases = self->line_len - self->end_len;
 
-			//number of the lines before slice stop
-			before_eline = slice_stop/(self->line_len - self->end_len);
+			//number of the lines before the sequence being sliced
+			before_line = (self->start - 1)/line_bases;
+
+			//number of the lines from there to slice start
+			before_sline = (self->start - 1 + slice_start)/line_bases - before_line;
+
+			//number of the lines from there to slice stop
+			before_eline = (self->start - 1 + slice_stop)/line_bases - before_line;
 
 			//number of the lines crossed by sliced sequence
 			cross_line = before_eline - before_sline;
