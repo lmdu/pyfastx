@@ -99,7 +99,7 @@ PyObject *pyfastx_index_get_seq_by_id(pyfastx_Index *self, Py_ssize_t id);
 pyfastx_Index *pyfastx_init_index(PyObject* obj, PyObject* file_obj, PyObject* index_file, int uppercase, int full_name, int memory_index, PyObject* key_func);
 //char *pyfastx_index_get_sub_seq(pyfastx_Index *self, pyfastx_Sequence *seq);
 //char *pyfastx_index_get_full_seq(pyfastx_Index *self, uint32_t chrom);
-void pyfastx_index_random_read(pyfastx_Index* self, char* buff, Py_ssize_t offset, Py_ssize_t bytes);
+Py_ssize_t pyfastx_index_random_read(pyfastx_Index* self, char* buff, Py_ssize_t offset, Py_ssize_t bytes);
 void pyfastx_index_fill_cache(pyfastx_Index* self, Py_ssize_t offset, Py_ssize_t size);
 
 #endif

@@ -35,18 +35,24 @@ void pyfastx_sequence_continue_read(pyfastx_Sequence* self) {
 				gzread(self->index->gzfd, self->raw, rlen);
 				gap -= rlen;
 			}
-			gzread(self->index->gzfd, self->raw, bytelen);
+			rlen = gzread(self->index->gzfd, self->raw, bytelen);
 		} else {
 			zran_seek(self->index->gzip_index, offset, SEEK_SET, NULL);
-			zran_read(self->index->gzip_index, self->raw, bytelen);
+			rlen = zran_read(self->index->gzip_index, self->raw, bytelen);
 		}
 	} else {
 		if (gap != 0) {
 			gzseek(self->index->gzfd, offset, SEEK_SET);
 		}
-		gzread(self->index->gzfd, self->raw, bytelen);
+		rlen = gzread(self->index->gzfd, self->raw, bytelen);
 	}
-	self->raw[bytelen] = '\0';
+
+	//less bytes than wanted if the last line has no line end
+	if (rlen < header_len) {
+		rlen = header_len;
+	}
+	self->raw[rlen] = '\0';
+	bytelen = rlen - header_len;
 
 	self->desc = (char *)malloc(self->desc_len + 1);
 	memcpy(self->desc, self->raw+1, self->desc_len);
@@ -58,13 +64,13 @@ void pyfastx_sequence_continue_read(pyfastx_Sequence* self) {
 		self->index->cache_seq.s = (char *)realloc(self->index->cache_seq.s, self->index->cache_seq.m);
 	}
 
-	memcpy(self->index->cache_seq.s, self->raw+self->desc_len+self->end_len+1, self->byte_len);
-	self->index->cache_seq.s[self->byte_len] = '\0';
+	memcpy(self->index->cache_seq.s, self->raw+header_len, bytelen);
+	self->index->cache_seq.s[bytelen] = '\0';
 
 	if (self->index->uppercase) {
-		self->index->cache_seq.l = remove_space_uppercase(self->index->cache_seq.s, self->byte_len);
+		self->index->cache_seq.l = remove_space_uppercase(self->index->cache_seq.s, bytelen);
 	} else {
-		self->index->cache_seq.l = remove_space(self->index->cache_seq.s, self->byte_len);
+		self->index->cache_seq.l = remove_space(self->index->cache_seq.s, bytelen);
 	}
 
 	self->index->cache_chrom = self->id;
@@ -227,7 +233,7 @@ PyObject *pyfastx_sequence_next(pyfastx_Sequence* self) {
 			len = self->line_cache + strlen(self->line_cache) - self->cache_pos;
 		}
 
-		if (len + self->line.l > self->line.m) {
+		if (len + self->line.l >= self->line.m) {
 			self->line.m = len + self->line.l + 1;
 			self->line.s = (char *)realloc(self->line.s, self->line.m);
 		}
