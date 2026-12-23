@@ -84,8 +84,13 @@ void pyfastx_fasta_keys_count(pyfastx_FastaKeys *self) {
 	PYFASTX_SQLITE_CALL(sqlite3_finalize(stmt));
 }
 
-PyObject *pyfastx_fasta_keys_create(sqlite3 *index_db, Py_ssize_t seq_counts) {
+PyObject *pyfastx_fasta_keys_create(PyObject *parent, sqlite3 *index_db, Py_ssize_t seq_counts) {
 	pyfastx_FastaKeys *keys = PyObject_New(pyfastx_FastaKeys, &pyfastx_FastaKeysType);
+	if (!keys) {
+		return NULL;
+	}
+	Py_INCREF(parent);
+	keys->parent = parent;
 	keys->index_db = index_db;
 	keys->iter_stmt = NULL;
 	keys->item_stmt = NULL;
@@ -133,6 +138,7 @@ void pyfastx_fasta_keys_dealloc(pyfastx_FastaKeys *self) {
 		self->order = NULL;
 	}
 
+	Py_XDECREF(self->parent);
 	Py_TYPE(self)->tp_free((PyObject *)self);
 }
 

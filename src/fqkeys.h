@@ -8,6 +8,9 @@
 typedef struct {
 	PyObject_HEAD
 
+	//Keep the owner alive until all key statements have been finalized.
+	PyObject *parent;
+
 	sqlite3* index_db;
 	sqlite3_stmt *iter_stmt;
 	sqlite3_stmt *item_stmt;
@@ -18,6 +21,6 @@ typedef struct {
 
 extern PyTypeObject pyfastx_FastqKeysType;
 
-PyObject *pyfastx_fastq_keys_create(sqlite3 *index_db, Py_ssize_t read_counts);
+PyObject *pyfastx_fastq_keys_create(PyObject *parent, sqlite3 *index_db, Py_ssize_t read_counts);
 
 #endif

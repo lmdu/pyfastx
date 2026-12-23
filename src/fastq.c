@@ -1051,7 +1051,7 @@ PyObject* pyfastx_fastq_isgzip(pyfastx_Fastq *self, void* closure) {
 }
 
 PyObject *pyfastx_fastq_keys(pyfastx_Fastq *self, void* closure) {
-	return pyfastx_fastq_keys_create(self->index_db, self->read_counts);
+	return pyfastx_fastq_keys_create((PyObject *)self, self->index_db, self->read_counts);
 }
 
 static PySequenceMethods pyfastx_fastq_as_sequence = {

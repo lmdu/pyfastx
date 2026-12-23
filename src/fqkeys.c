@@ -2,8 +2,13 @@
 #include <Python.h>
 #include "fqkeys.h"
 
-PyObject *pyfastx_fastq_keys_create(sqlite3 *index_db, Py_ssize_t read_counts) {
+PyObject *pyfastx_fastq_keys_create(PyObject *parent, sqlite3 *index_db, Py_ssize_t read_counts) {
 	pyfastx_FastqKeys *keys = PyObject_New(pyfastx_FastqKeys, &pyfastx_FastqKeysType);
+	if (!keys) {
+		return NULL;
+	}
+	Py_INCREF(parent);
+	keys->parent = parent;
 	keys->index_db = index_db;
 	keys->read_counts = read_counts;
 	keys->iter_stmt = NULL;
@@ -36,6 +41,7 @@ void pyfastx_fastq_keys_dealloc(pyfastx_FastqKeys *self) {
 		self->in_stmt = NULL;
 	}
 
+	Py_XDECREF(self->parent);
 	Py_TYPE(self)->tp_free((PyObject *)self);
 }
 

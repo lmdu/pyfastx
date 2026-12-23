@@ -7,6 +7,9 @@
 typedef struct {
 	PyObject_HEAD
 
+	//Keep the owner alive until all key statements have been finalized.
+	PyObject *parent;
+
 	//index for fast random access to sequence
 	sqlite3* index_db;
 
@@ -29,6 +32,6 @@ typedef struct {
 
 extern PyTypeObject pyfastx_FastaKeysType;
 
-PyObject *pyfastx_fasta_keys_create(sqlite3 *index_db, Py_ssize_t seq_counts);
+PyObject *pyfastx_fasta_keys_create(PyObject *parent, sqlite3 *index_db, Py_ssize_t seq_counts);
 
 #endif
