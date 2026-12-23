@@ -126,8 +126,8 @@ void pyfastx_create_index(pyfastx_Index *self){
 	//length of current line
 	Py_ssize_t temp_len = 0;
 
-	//number of lines that line_len not equal to temp_len
-	Py_ssize_t bad_line = 0;
+	//1: a line that differs from the first line was found
+	int bad_line = 0;
 
 	//current read position
 	Py_ssize_t position = 0;
@@ -233,9 +233,7 @@ void pyfastx_create_index(pyfastx_Index *self){
 		//first char is >
 		if (line.s[0] == 62) {
 			if (start > 0) {
-				//end of sequence and check whether normal fasta
-				seq_normal = (bad_line > 1) ? 0 : 1;
-				
+				//end of sequence
 				PYFASTX_SQLITE_CALL(
 					sqlite3_bind_null(stmt, 1);
 					sqlite3_bind_text(stmt, 2, chrom.s, chrom.l, SQLITE_STATIC);
@@ -322,25 +320,32 @@ void pyfastx_create_index(pyfastx_Index *self){
 
 		temp_len = line.l + 1;
 
-		if (line_len > 0 && line_len != temp_len) {
-			bad_line++;
+		//number of bases, the last line of a file may have no line end
+		real_len = line.l;
+
+		if (real_len > 0 && line.s[real_len-1] == '\r') {
+			real_len--;
 		}
 
 		//record first line length
 		if (line_len == 0) {
-			line_len = temp_len;
+			line_len = real_len + line_end;
 		}
 
-		//calculate atgc counts
-		real_len = line.l - line_end + 1;
+		//only the last line may differ from the first line, and only be shorter
+		if (bad_line || real_len > line_len - line_end) {
+			seq_normal = 0;
+		}
+
+		if (temp_len != line_len) {
+			bad_line = 1;
+		}
 
 		//calculate seq len
 		seq_len += real_len;
 	}
 
-	//end of sequence and check whether normal fasta
-	seq_normal = (bad_line > 1) ? 0 : 1;
-	
+	//end of sequence
 	PYFASTX_SQLITE_CALL(
 		sqlite3_bind_null(stmt, 1);
 		sqlite3_bind_text(stmt, 2, chrom.s, chrom.l, SQLITE_STATIC);
@@ -680,15 +685,24 @@ PyObject *pyfastx_index_next_with_index_seq(pyfastx_Index *self) {
 	return NULL;
 }
 
-void pyfastx_index_random_read(pyfastx_Index* self, char* buff, Py_ssize_t offset, Py_ssize_t bytes) {
+//return number of bytes read, less than wanted if the last line has no line end
+Py_ssize_t pyfastx_index_random_read(pyfastx_Index* self, char* buff, Py_ssize_t offset, Py_ssize_t bytes) {
+	Py_ssize_t size;
+
 	if (self->gzip_format) {
 		zran_seek(self->gzip_index, offset, SEEK_SET, NULL);
-		zran_read(self->gzip_index, buff, bytes);
+		size = zran_read(self->gzip_index, buff, bytes);
+
+		if (size < 0) {
+			size = 0;
+		}
 	} else {
 		FSEEK(self->fd, offset, SEEK_SET);
-		fread(buff, bytes, 1, self->fd);
+		size = fread(buff, 1, bytes, self->fd);
 	}
-	buff[bytes] = '\0';
+	buff[size] = '\0';
+
+	return size;
 }
 
 void pyfastx_index_fill_cache(pyfastx_Index* self, Py_ssize_t offset, Py_ssize_t size) {
@@ -697,7 +711,7 @@ void pyfastx_index_fill_cache(pyfastx_Index* self, Py_ssize_t offset, Py_ssize_t
 		self->cache_seq.s = (char *)realloc(self->cache_seq.s, self->cache_seq.m);
 	}
 
-	pyfastx_index_random_read(self, self->cache_seq.s, offset, size);
+	size = pyfastx_index_random_read(self, self->cache_seq.s, offset, size);
 
 	if (self->uppercase) {
 		self->cache_seq.l = remove_space_uppercase(self->cache_seq.s, size);

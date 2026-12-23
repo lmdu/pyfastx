@@ -1,7 +1,9 @@
 import os
 import random
+import shutil
 import pyfastx
 import pyfaidx
+import tempfile
 import unittest
 
 join = os.path.join
@@ -20,7 +22,11 @@ class SequenceTest(unittest.TestCase):
 
 		self.count = len(self.fastx)
 
+		self.temp_dir = tempfile.mkdtemp()
+
 	def tearDown(self):
+		shutil.rmtree(self.temp_dir, ignore_errors=True)
+
 		del self.fastx
 		del self.fasta
 		del self.faidx
@@ -191,6 +197,47 @@ class SequenceTest(unittest.TestCase):
 		with self.assertRaises(RuntimeError):
 			for line in self.fastx[0][10:20]:
 				print(line)
+
+	def read_text(self, text):
+		path = join(self.temp_dir, 'text{}.fa'.format(len(os.listdir(self.temp_dir))))
+
+		with open(path, 'wb') as fh:
+			fh.write(text.encode())
+
+		return pyfastx.Fasta(path)
+
+	def check_all_slices(self, text, expect):
+		fa = self.read_text(text)
+		self.assertEqual(expect, fa['seq'].seq)
+		self.assertEqual(len(expect), len(fa['seq']))
+
+		for start in range(len(expect)):
+			for stop in range(start+1, len(expect)+1):
+				#read another sequence, so the cache can't answer
+				fa['other'][0:1].seq
+				self.assertEqual(expect[start:stop], fa['seq'][start:stop].seq)
+
+	def test_uneven_lines(self):
+		for lines in (
+			['ACGTT', 'GC', 'AAGGC'],
+			['ACGTT', 'GC', 'AAGGC', 'TTACG'],
+			['ACG', 'TTGCAAGGC'],
+			['ACGTT', 'GCAAG', 'GC']
+		):
+			text = '>other\nTTTTT\n>seq\n{}\n>last\nGGGGG\n'.format('\n'.join(lines))
+			self.check_all_slices(text, ''.join(lines))
+
+	def test_no_line_end(self):
+		for line_end in ('\n', '\r\n'):
+			for lines in (['A'], ['ACGTT'], ['ACGTT', 'GCAAG'], ['ACGTT', 'GCA'], ['A', 'CG']):
+				text = line_end.join(['>other', 'TTTTT', '>seq'] + lines)
+				expect = ''.join(lines)
+				self.check_all_slices(text, expect)
+
+				fa = self.read_text(text)
+				self.assertEqual(line_end.join(['>seq'] + lines), fa['seq'].raw)
+				self.assertEqual(('', expect[1:]), fa.flank('seq', 1, 1))
+				self.assertEqual(expect, [seq.seq for seq in fa][1])
 
 if __name__ == '__main__':
 	unittest.main()

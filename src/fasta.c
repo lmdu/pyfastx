@@ -305,7 +305,7 @@ char *pyfastx_fasta_slice_seq(pyfastx_Fasta *self, Py_ssize_t offset, Py_ssize_t
 		bytelen = slice_stop - slice_start + cross_line*end_len;
 
 		ret = (char *)malloc(bytelen + 1);
-		pyfastx_index_random_read(self->index, ret, offset, bytelen);
+		bytelen = pyfastx_index_random_read(self->index, ret, offset, bytelen);
 		if (self->index->uppercase) {
 			remove_space_uppercase(ret, bytelen);
 		} else {
